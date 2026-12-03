@@ -142,6 +142,21 @@ export async function buildXlsxBytes(spec: TestWorkbook): Promise<Uint8Array> {
       ? stylesXml.replace('<tableStyles', `${dxfs}<tableStyles`)
       : stylesXml.replace('</styleSheet>', `${dxfs}</styleSheet>`)
     zip.file(stylesPath, patched)
+    // readPackageParts finds the styles part only through the workbook's
+    // relationship of type "styles"; make sure one exists for the patched part.
+    const relsPath = 'xl/_rels/workbook.xml.rels'
+    const relsEntry = zip.file(relsPath)
+    if (!relsEntry) throw new Error(`xlsxTestBytes: the writer wrote no ${relsPath}`)
+    const relsXml = await relsEntry.async('string')
+    if (!/relationships\/styles"/.test(relsXml)) {
+      zip.file(
+        relsPath,
+        relsXml.replace(
+          '</Relationships>',
+          '<Relationship Id="rId900" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+        ),
+      )
+    }
   }
 
   return zip.generateAsync({ type: 'uint8array', compression: 'STORE' })
