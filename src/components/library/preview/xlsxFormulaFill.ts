@@ -327,6 +327,19 @@ export function fillMissingFormulaResults(
  *  happened; the cell still shows its formula text (X-6). */
 const MAX_LOGGED_FAILURES = 5
 
+/** The errors fast-formula-parser's grammar (chevrotain) throws for a formula
+ *  it cannot read, such as "=SUM(B2:": the formula's fault, not a bug. */
+const UNREADABLE_FORMULA_ERRORS: ReadonlySet<string> = new Set([
+  'NoViableAltException',
+  'MismatchedTokenException',
+  'EarlyExitException',
+  'NotAllInputParsedException',
+])
+
+function isUnreadableFormula(err: Error): boolean {
+  return err instanceof SyntaxError || UNREADABLE_FORMULA_ERRORS.has(err.name)
+}
+
 /** Reasons a referenced cell passes up unchanged instead of turning the
  *  waiting cell into a dependency failure. */
 const PASS_THROUGH: ReadonlySet<FormulaTextReason> = new Set<FormulaTextReason>(['cycle', 'budget', 'too-deep'])
@@ -497,11 +510,12 @@ export function createWorkbookCalculation(input: XlsxWorkbookInput, options: For
         fail('unsupported-function')
       }
       if (ours) fail(ours.reason)
-      // Anything else that is not the parser's own formula error is a fault
-      // in the parser or in this file: the cell shows its formula text (X-6),
-      // and the cause stays on the console for a bug report.
+      // Anything else that is not the parser's own formula error or a
+      // formula it cannot read is a fault in the parser or in this file: the
+      // cell shows its formula text (X-6), and the cause stays on the console
+      // for a bug report.
       const cause = inner instanceof Error ? inner : err
-      if (!(cause instanceof FormulaParser.FormulaError) && cause instanceof Error && !(cause instanceof SyntaxError) && loggedFailures < MAX_LOGGED_FAILURES) {
+      if (!(cause instanceof FormulaParser.FormulaError) && cause instanceof Error && !isUnreadableFormula(cause) && loggedFailures < MAX_LOGGED_FAILURES) {
         loggedFailures++
         console.error(`Excel preview: calculating ${sheet.name}!${cell.ref} failed unexpectedly`, cause)
       }
