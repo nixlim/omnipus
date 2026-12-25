@@ -1,0 +1,27 @@
+name: Engine fork CI
+run-name: Engine fork CI ${{ inputs.label }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA
+        required: true
+        type: string
+      label:
+        description: Single-job runner label
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: cloud-ci
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.repository == 'nixlim/omnipus' && github.actor == 'nixlim' && github.triggering_actor == 'nixlim'
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 240
+    steps:
+      - name: Run checks
+        env:
+          REF: ${{ inputs.ref }}
+        run: /opt/cloud-ci/job.sh
